@@ -1,0 +1,180 @@
+#!/bin/bash
+# Seasonal wallpapers for the current Omarchy theme.
+#   seasons.sh sync            show the photos of the season, and a new one each day
+#   seasons.sh next            go to the next photo
+#   seasons.sh season NAME     auto, winter, spring, summer or autumn; stays until changed
+#   seasons.sh photo FILE      show one photo of the shown season
+#   seasons.sh daily on|off    change photo every morning
+#   seasons.sh state           everything the panel shows, as JSON
+#
+# Only the theme's staged copy in ~/.local/state/omarchy/current is changed, never
+# the theme itself: applying the theme again brings its own backgrounds back.
+set -euo pipefail
+shopt -s nullglob
+
+SEASONS=(winter spring summer autumn)
+CURRENT="$HOME/.local/state/omarchy/current"
+STAGED="$CURRENT/theme/backgrounds"
+MINE="$HOME/.local/state/omarchy-seasons"
+NEW_DAY_HOUR=6
+
+THEME=$(cat "$CURRENT/theme.name" 2>/dev/null || true)
+[[ $THEME == */* || $THEME == .* ]] && THEME=""
+
+# A theme ships its own photos; ~/.config/omarchy/backgrounds adds them to any other
+SOURCE=""
+if [[ -n $THEME ]]; then
+  for dir in "$HOME/.config/omarchy/backgrounds/$THEME/seasons" \
+    "$HOME/.config/omarchy/themes/$THEME/seasons" "/usr/share/omarchy/themes/$THEME/seasons"; do
+    if [[ -d $dir ]]; then SOURCE=$dir; break; fi
+  done
+fi
+SAVED="$MINE/themes/$THEME"
+
+known() { [[ " ${SEASONS[*]} " == *" $1 "* ]]; }
+saved() { cat "$SAVED/$1" 2>/dev/null || true; }
+save() { mkdir -p "$SAVED"; printf '%s\n' "$2" >"$SAVED/$1"; }
+
+photos() {
+  local f
+  for f in "$SOURCE/$1"/*; do
+    [[ -f $f && ! -L $f && ${f,,} =~ \.(jpe?g|png|webp|bmp)$ && $f != *$'\n'* ]] && printf '%s\n' "$f"
+  done
+  return 0
+}
+
+southern() {
+  local zone
+  zone=${SEASONS_ZONE:-$(readlink -f /etc/localtime)}
+  zone=${zone#*/zoneinfo/}
+  awk -v z="$zone" '$3 == z { found = substr($2, 1, 1) } END { exit found != "-" }' /usr/share/zoneinfo/zone.tab 2>/dev/null
+}
+
+calendar() {
+  local month=$((10#${SEASONS_MONTH:-$(date +%m)})) name=""
+  if southern; then month=$(((month + 5) % 12 + 1)); fi
+  # A theme can move the borders: high up, winter lasts until March
+  name=$(jq -r --argjson m "$month" '.months // {} | to_entries[] | select(.value | index($m)) | .key' \
+    "$SOURCE/seasons.json" 2>/dev/null | head -n1) || true
+  if ! known "$name"; then
+    case $month in
+      12 | 1 | 2) name=winter ;;
+      3 | 4 | 5) name=spring ;;
+      6 | 7 | 8) name=summer ;;
+      *) name=autumn ;;
+    esac
+  fi
+  echo "$name"
+}
+
+choice() {
+  local c
+  c=$(saved choice)
+  if known "$c"; then echo "$c"; else echo auto; fi
+}
+
+season() {
+  local c
+  c=$(choice)
+  if [[ $c == auto ]]; then calendar; else echo "$c"; fi
+}
+
+today() { echo "${SEASONS_DAY:-$(date -d "-$NEW_DAY_HOUR hours" +%F)}"; }
+daily() { if [[ $(saved daily) == off ]]; then echo off; else echo on; fi; }
+shown() { basename "$(readlink "$CURRENT/background" 2>/dev/null || true)"; }
+
+# The bar icon follows this file: the shown season, or empty when there is none
+announce() {
+  [[ -f $MINE/active && $(cat "$MINE/active") == "$1" ]] || printf '%s\n' "$1" >"$MINE/active"
+}
+
+# show [FILE | --next]
+show() {
+  local want=${1:-} s now new="" f old=() list
+  if [[ -z $SOURCE ]]; then announce ""; return; fi
+  s=$(season)
+  mapfile -t list < <(photos "$s")
+  if ((${#list[@]} == 0)); then announce ""; echo "No photos for $s in $SOURCE" >&2; return 1; fi
+
+  mkdir -p "$STAGED"
+  for f in "$STAGED"/*; do old+=("${f##*/}"); done
+  for f in "${list[@]}"; do cp --reflink=auto --update "$f" "$STAGED/season-$s-${f##*/}"; done
+
+  now=$(shown)
+  if [[ -n $want && $want != --next ]]; then
+    new="season-$s-$want"
+  elif [[ $now != "season-$s-"* || ! -f $STAGED/$now ]]; then
+    # Back to the photo last seen in this season, or its first one
+    new=$(saved "last-$s")
+    [[ -n $new && -f $SOURCE/$s/$new ]] || new=${list[0]##*/}
+    new="season-$s-$new"
+  elif [[ $want == --next ]]; then
+    new=$(printf '%s\n' "${list[@]##*/}" | awk -v now="${now#"season-$s-"}" \
+      'NR == 1 { first = $0 } take { print; done = 1; exit } $0 == now { take = 1 } END { if (!done) print first }')
+    new="season-$s-$new"
+  fi
+  if [[ -n $new && $new != "$now" ]]; then omarchy-theme-bg-set "$STAGED/$new"; now=$new; fi
+  save "last-$s" "${now#"season-$s-"}"
+  announce "$s"
+
+  # Drop what is not of this season, once the fade no longer needs it
+  local stale=()
+  for f in "${old[@]}"; do
+    [[ $f == "season-$s-"* && -f $SOURCE/$s/${f#"season-$s-"} ]] || stale+=("$STAGED/$f")
+  done
+  if ((${#stale[@]})); then sleep "${SEASONS_FADE:-2}"; rm -f -- "${stale[@]}"; fi
+}
+
+sync() {
+  if [[ -n $SOURCE && $(saved day) != "$(today)" ]]; then
+    local first
+    first=$(saved day)
+    save day "$(today)"
+    if [[ -n $first && $(daily) == on ]]; then show --next; return; fi
+  fi
+  show
+}
+
+state() {
+  if [[ -z $SOURCE ]]; then echo '{"season":""}'; return; fi
+  local s conf='{}'
+  s=$(season)
+  conf=$(jq -c 'objects' "$SOURCE/seasons.json" 2>/dev/null) || true
+  photos "$s" | jq -Rn --arg theme "$THEME" --arg season "$s" --arg choice "$(choice)" --arg daily "$(daily)" \
+    --arg shown "$(shown)" --argjson conf "${conf:-{\}}" '
+    {theme: $theme, season: $season, choice: $choice, daily: ($daily == "on"), shown: ($shown | ltrimstr("season-" + $season + "-")),
+     photos: [inputs | {path: ., file: (split("/") | last)}
+       | .title = (($conf.titles[$season + "/" + .file]? // (.file | sub("\\.[^.]+$"; "") | sub("^[0-9]+[-_ ]+"; "") | gsub("[-_]+"; " "))) | tostring | .[:80])]}'
+}
+
+mkdir -p "$MINE"
+if [[ ${1:-} == state ]]; then
+  [[ -f $MINE/active ]] || announce ""
+  state
+  exit
+fi
+
+# One change at a time: clicks and the daily change can overlap
+exec 7>"$MINE/lock"
+flock 7
+
+case ${1:-} in
+  sync) sync ;;
+  next) show --next ;;
+  season)
+    [[ ${2:-} == auto ]] || known "${2:-}" || { echo "Unknown season: ${2:-}" >&2; exit 1; }
+    [[ -n $SOURCE ]] || exit 1
+    save choice "$2"
+    show
+    ;;
+  photo)
+    [[ -n $SOURCE && -n ${2:-} && $2 != */* ]] && photos "$(season)" | grep -qxF -- "$SOURCE/$(season)/$2" ||
+      { echo "No such photo: ${2:-}" >&2; exit 1; }
+    show "$2"
+    ;;
+  daily)
+    [[ ${2:-} == on || ${2:-} == off ]] && [[ -n $SOURCE ]] || exit 1
+    save daily "$2"
+    ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
+esac

@@ -1,0 +1,12 @@
+{
+  "title": "Stagioni",
+  "auto": "Automatica",
+  "followsCalendar": "Segue il calendario: %1",
+  "fixed": "Resta su %1 finché non cambi",
+  "daily": "Una foto nuova ogni mattina",
+  "winter": "Inverno",
+  "spring": "Primavera",
+  "summer": "Estate",
+  "autumn": "Autunno",
+  "error": "Non riesco a cambiare lo sfondo"
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "alessandroros.seasons",
+  "name": "Seasons",
+  "version": "0.1.0",
+  "author": "alessandroros",
+  "description": "Wallpapers that follow the real season, for any theme with a seasons folder",
+  "kinds": ["service", "bar-widget"],
+  "entryPoints": { "service": "Service.qml", "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Seasons",
+    "description": "Pick the season and the photo of the current theme",
+    "category": "Appearance",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

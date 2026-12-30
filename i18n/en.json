@@ -1,0 +1,12 @@
+{
+  "title": "Seasons",
+  "auto": "Automatic",
+  "followsCalendar": "Following the calendar: %1",
+  "fixed": "Staying on %1 until you change it",
+  "daily": "New photo every morning",
+  "winter": "Winter",
+  "spring": "Spring",
+  "summer": "Summer",
+  "autumn": "Autumn",
+  "error": "Could not change the wallpaper"
+}

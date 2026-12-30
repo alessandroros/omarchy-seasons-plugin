@@ -1,0 +1,64 @@
+# Seasons for Omarchy
+
+Wallpapers that follow the real season. A theme brings photos for winter, spring, summer and
+autumn; the plugin shows the ones for now, with a new photo every morning.
+
+![The panel, with the winter photos of a Dolomites theme](preview.png)
+
+- A bar icon for the season: click for the panel, right click for the next photo.
+- Pick a photo, or stay on one season for as long as you like.
+- Works with any theme, and hides on themes without seasons.
+- Seasons are swapped south of the equator, from your time zone.
+- No network access, no systemd units, nothing to set up.
+
+## Install
+
+```bash
+omarchy plugin add https://github.com/alessandroros/omarchy-seasons-plugin
+omarchy plugin enable alessandroros.seasons --section right
+```
+
+## Add seasons to a theme
+
+Put photos in a `seasons` folder, in the theme itself or, for a theme that isn't yours, in
+`~/.config/omarchy/backgrounds/<theme>/seasons`:
+
+```
+seasons/
+├── winter/01-first-snow.jpg
+├── spring/01-crocus.jpg
+├── summer/01-high-pasture.jpg
+├── autumn/01-golden-larches.jpg
+└── seasons.json          (optional)
+```
+
+Titles come from the file names. `seasons.json` can set them, and move the borders between
+seasons (months as in the northern hemisphere):
+
+```json
+{
+  "months": { "winter": [12, 1, 2, 3], "spring": [4, 5, 6], "summer": [7, 8, 9], "autumn": [10, 11] },
+  "titles": { "winter/01-first-snow.jpg": "First snow" }
+}
+```
+
+Keep a few images in the theme's own `backgrounds` folder for people without the plugin.
+
+## What it changes
+
+While a theme with seasons is active, its season's photos take the place of its other backgrounds
+in Omarchy's working copy (`~/.local/state/omarchy/current`). The theme's folder is never changed:
+disable the plugin and apply the theme again to get its own backgrounds back. Choices are kept in
+`~/.local/state/omarchy-seasons`.
+
+## Key binding
+
+`omarchy-shell alessandroros.seasons toggle` opens the panel, and `next` goes to the next photo.
+
+## Development
+
+`tests/run.sh` tests the engine in a throwaway home. Made with Claude Code; tested on Omarchy
+4.6.3, with the Shibumi bar.
+
+MIT license. The photos in the preview are from Unsplash, by Daniel Seßler, Cristina Gottardi,
+Marek Piwnicki and Thomas Röggla; the plugin itself ships none.
