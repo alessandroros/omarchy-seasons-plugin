@@ -9,7 +9,7 @@ import qs.Ui
 // work and Service.qml the timing. The icon hides on themes without seasons.
 BarWidget {
   id: root
-  moduleName: "alessandroros.seasons"
+  moduleName: "enrosadira.seasons"
 
   readonly property string script: decodeURIComponent(String(Qt.resolvedUrl("seasons.sh")).replace(/^file:\/\//, ""))
   readonly property var icons: ({ auto: "󰃭", winter: "󰜗", spring: "󰉊", summer: "󰖨", autumn: "󰲓" })
@@ -110,7 +110,7 @@ BarWidget {
     }
   }
 
-  // For a key binding: omarchy-shell alessandroros.seasons toggle
+  // For a key binding: omarchy-shell enrosadira.seasons toggle
   IpcHandler {
     target: root.moduleName
     function toggle(): void { if (root.season !== "") root.popupOpen = !root.popupOpen }

@@ -15,7 +15,7 @@ autumn; the plugin shows the ones for now, with a new photo every morning.
 
 ```bash
 omarchy plugin add https://github.com/alessandroros/omarchy-seasons-plugin
-omarchy plugin enable alessandroros.seasons --section right
+omarchy plugin enable enrosadira.seasons --section right
 ```
 
 ## Try it with a ready-made theme
@@ -69,9 +69,23 @@ in Omarchy's working copy (`~/.local/state/omarchy/current`). The theme's folder
 disable the plugin and apply the theme again to get its own backgrounds back. Choices are kept in
 `~/.local/state/omarchy-seasons`.
 
+## Remove
+
+```bash
+omarchy plugin remove enrosadira.seasons
+omarchy theme set "$(omarchy theme current)"
+rm -r ~/.local/state/omarchy-seasons
+```
+
+The second line brings the theme's own backgrounds back, and the third forgets your choices.
+
+## Dependencies
+
+None to install: it uses `bash`, `jq`, `awk` and `flock`, which Omarchy already has.
+
 ## Key binding
 
-`omarchy-shell alessandroros.seasons toggle` opens the panel, and `next` goes to the next photo.
+`omarchy-shell enrosadira.seasons toggle` opens the panel, and `next` goes to the next photo.
 
 ## Development
 
