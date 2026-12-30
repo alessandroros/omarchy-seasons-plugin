@@ -51,6 +51,12 @@ BarWidget {
     request(["photo", file])
   }
 
+  // A theme's title is text, or texts by language code: exact language, its base, English, any
+  function titleText(title, language) {
+    if (!title || typeof title !== "object") return String(title || "")
+    return String(title[language] || title[language.split("-")[0]] || title.en || title[Object.keys(title)[0]] || "")
+  }
+
   function applyState(text) {
     var data
     try { data = JSON.parse(text) } catch (e) { return }
@@ -226,7 +232,7 @@ BarWidget {
                 id: caption
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Style.space(6) }
                 textFormat: Text.PlainText
-                text: String(tile.modelData.title || "")
+                text: root.titleText(tile.modelData.title, Commons.I18n.language)
                 elide: Text.ElideRight
                 color: "white"
                 font.family: Style.font.family

@@ -144,7 +144,12 @@ state() {
     --arg shown "$(shown)" --argjson conf "${conf:-{\}}" '
     {theme: $theme, season: $season, choice: $choice, daily: ($daily == "on"), shown: ($shown | ltrimstr("season-" + $season + "-")),
      photos: [inputs | {path: ., file: (split("/") | last)}
-       | .title = (($conf.titles[$season + "/" + .file]? // (.file | sub("\\.[^.]+$"; "") | sub("^[0-9]+[-_ ]+"; "") | gsub("[-_]+"; " "))) | tostring | .[:80])]}'
+       | (.file | sub("\\.[^.]+$"; "") | sub("^[0-9]+[-_ ]+"; "") | gsub("[-_]+"; " ") | .[:80]) as $name
+       # A title is text, or an object of texts by language code
+       | .title = ($conf.titles[$season + "/" + .file]?
+           | if type == "string" then .[:80]
+             elif type == "object" then (with_entries(select(.value | type == "string") | .value |= .[:80]) | if . == {} then $name else . end)
+             else $name end)]}'
 }
 
 mkdir -p "$MINE"

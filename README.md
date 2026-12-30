@@ -55,6 +55,13 @@ seasons (months as in the northern hemisphere):
 
 Keep a few images in the theme's own `backgrounds` folder for people without the plugin.
 
+A title can also be given by language. The panel follows the language picked in Omarchy, and falls
+back to English:
+
+```json
+{ "titles": { "winter/01-first-snow.jpg": { "en": "First snow", "it": "Prima neve" } } }
+```
+
 ## What it changes
 
 While a theme with seasons is active, its season's photos take the place of its other backgrounds

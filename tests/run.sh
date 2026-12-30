@@ -34,6 +34,9 @@ echo '{"months":{"winter":[12,1,2,3]},"titles":{"winter/01-a_winter-peak.jpg":"<
 SEASONS_MONTH=03 s sync; is "theme moves the borders" "$(cat "$HOME/.local/state/omarchy-seasons/active")" winter
 is "title from the theme" "$(s state | jq -r '.photos[0].title')" "<b>Peak</b>"
 is "title from the file name" "$(s state | jq -r '.photos[1].title')" "a winter peak"
+echo '{"titles":{"winter/01-a_winter-peak.jpg":{"en":"Peak","it":"Cima","xx":5},"winter/02-a_winter-peak.jpg":{},"winter/03-a_winter-peak.jpg":7}}' >"$T/seasons/seasons.json"
+is "titles by language" "$(s state | jq -c '.photos[0].title')" '{"en":"Peak","it":"Cima"}'
+is "empty or odd title" "$(s state | jq -c '[.photos[1,2].title]')" '["a winter peak","a winter peak"]'
 echo 'not json' >"$T/seasons/seasons.json"; is "broken seasons.json" "$(s state | jq '.photos | length')" 3
 s daily off; SEASONS_DAY=d9 s sync; a=$(bg); SEASONS_DAY=d10 s sync; is "daily change off" "$(bg)" "$a"
 s photo ../../x 2>/dev/null; is "path refused" $? 1

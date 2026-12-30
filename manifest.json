@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "alessandroros.seasons",
   "name": "Seasons",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "alessandroros",
   "description": "Wallpapers that follow the real season, for any theme with a seasons folder",
   "kinds": ["service", "bar-widget"],
