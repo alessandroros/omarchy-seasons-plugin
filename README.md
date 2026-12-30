@@ -64,10 +64,10 @@ back to English:
 
 ## What it changes
 
-While a theme with seasons is active, its season's photos take the place of its other backgrounds
-in Omarchy's working copy (`~/.local/state/omarchy/current`). The theme's folder is never changed:
-disable the plugin and apply the theme again to get its own backgrounds back. Choices are kept in
-`~/.local/state/omarchy-seasons`.
+While a theme with seasons is active, its season's photos are copied next to its other backgrounds in
+Omarchy's working copy (`~/.local/state/omarchy/current`), and one of them is shown. The plugin records
+the copies it makes, and only ever removes those: the theme's own backgrounds, files from other tools and
+the theme's folder are left alone. Choices are kept in `~/.local/state/omarchy-seasons`.
 
 ## Remove
 
@@ -77,7 +77,7 @@ omarchy theme set "$(omarchy theme current)"
 rm -r ~/.local/state/omarchy-seasons
 ```
 
-The second line brings the theme's own backgrounds back, and the third forgets your choices.
+The second line applies the theme afresh, without the copied photos, and the third forgets your choices.
 
 ## Dependencies
 

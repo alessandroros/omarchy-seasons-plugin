@@ -7,8 +7,9 @@
 #   seasons.sh daily on|off    change photo every morning
 #   seasons.sh state           everything the panel shows, as JSON
 #
-# Only the theme's staged copy in ~/.local/state/omarchy/current is changed, never
-# the theme itself: applying the theme again brings its own backgrounds back.
+# Photos are copied next to the theme's own backgrounds in Omarchy's staged copy of it,
+# ~/.local/state/omarchy/current. Only those copies are ever removed, and the theme
+# itself is never changed.
 set -euo pipefail
 shopt -s nullglob
 
@@ -88,25 +89,44 @@ announce() {
   [[ -f $MINE/active && $(cat "$MINE/active") == "$1" ]] || printf '%s\n' "$1" >"$MINE/active"
 }
 
+# Every copy put in the staged folder is recorded with its inode, size and time, so
+# that a file is changed or removed only if it is provably one of those copies
+mark() { stat -c "%i %s %Y ${1//%/%%}" -- "$STAGED/$1"; }
+ours() { [[ -f $STAGED/$1 && ! -L $STAGED/$1 ]] && grep -qxF -- "$(mark "$1")" "$MINE/staged" 2>/dev/null; }
+
+# Copy a photo of season $1 from file $2; fails when someone else's file has its name
+stage() {
+  local name="season-$1-${2##*/}"
+  if ours "$name"; then
+    [[ $2 -nt $STAGED/$name ]] || return 0
+  elif [[ -e $STAGED/$name || -L $STAGED/$name ]]; then
+    [[ ! -L $STAGED/$name ]] && cmp -s -- "$2" "$STAGED/$name" || return 1
+    mark "$name" >>"$MINE/staged"
+    return 0
+  fi
+  cp --reflink=auto -- "$2" "$STAGED/$name"
+  mark "$name" >>"$MINE/staged"
+}
+
 # show [FILE | --next]
 show() {
-  local want=${1:-} s now new="" f old=() list
+  local want=${1:-} s now new="" f name list=()
   if [[ -z $SOURCE ]]; then announce ""; return; fi
   s=$(season)
-  mapfile -t list < <(photos "$s")
-  if ((${#list[@]} == 0)); then announce ""; echo "No photos for $s in $SOURCE" >&2; return 1; fi
-
   mkdir -p "$STAGED"
-  for f in "$STAGED"/*; do old+=("${f##*/}"); done
-  for f in "${list[@]}"; do cp --reflink=auto --update "$f" "$STAGED/season-$s-${f##*/}"; done
+  while IFS= read -r f; do
+    if stage "$s" "$f"; then list+=("$f"); else echo "Kept another file named season-$s-${f##*/}" >&2; fi
+  done < <(photos "$s")
+  if ((${#list[@]} == 0)); then announce ""; echo "No photos for $s in $SOURCE" >&2; return 1; fi
 
   now=$(shown)
   if [[ -n $want && $want != --next ]]; then
+    printf '%s\n' "${list[@]##*/}" | grep -qxF -- "$want" || return 1
     new="season-$s-$want"
-  elif [[ $now != "season-$s-"* || ! -f $STAGED/$now ]]; then
+  elif [[ $now != "season-$s-"* ]] || ! ours "$now"; then
     # Back to the photo last seen in this season, or its first one
     new=$(saved "last-$s")
-    [[ -n $new && -f $SOURCE/$s/$new ]] || new=${list[0]##*/}
+    printf '%s\n' "${list[@]##*/}" | grep -qxF -- "$new" || new=${list[0]##*/}
     new="season-$s-$new"
   elif [[ $want == --next ]]; then
     new=$(printf '%s\n' "${list[@]##*/}" | awk -v now="${now#"season-$s-"}" \
@@ -116,13 +136,22 @@ show() {
   if [[ -n $new && $new != "$now" ]]; then omarchy-theme-bg-set "$STAGED/$new"; now=$new; fi
   save "last-$s" "${now#"season-$s-"}"
   announce "$s"
+  clean "$s"
+}
 
-  # Drop what is not of this season, once the fade no longer needs it
-  local stale=()
-  for f in "${old[@]}"; do
-    [[ $f == "season-$s-"* && -f $SOURCE/$s/${f#"season-$s-"} ]] || stale+=("$STAGED/$f")
-  done
-  if ((${#stale[@]})); then sleep "${SEASONS_FADE:-2}"; rm -f -- "${stale[@]}"; fi
+# Remove our own copies that are not of season $1, once the fade no longer needs them
+clean() {
+  local name keep=() stale=()
+  while IFS= read -r name; do
+    ours "$name" || continue
+    if [[ $name == "season-$1-"* && -f $SOURCE/$1/${name#"season-$1-"} ]]; then keep+=("$name"); else stale+=("$name"); fi
+  done < <(cut -d' ' -f4- "$MINE/staged" | sort -u)
+  if ((${#stale[@]})); then
+    sleep "${SEASONS_FADE:-2}"
+    for name in "${stale[@]}"; do if ours "$name"; then rm -f -- "$STAGED/$name"; fi; done
+  fi
+  for name in "${keep[@]}"; do mark "$name"; done >"$MINE/staged.new"
+  mv "$MINE/staged.new" "$MINE/staged"
 }
 
 sync() {

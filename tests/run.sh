@@ -18,8 +18,8 @@ bg() { basename "$(readlink "$C/background")"; }
 is() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: got '$2', want '$3'"; fails=$((fails + 1)); fi; }
 
 s sync; is "winter in January" "$(bg)" season-winter-01-a_winter-peak.jpg
-is "only this season is staged" "$(ls "$C/theme/backgrounds" | grep -vc '^season-winter-')" 0
-is "no text files or links" "$(ls "$C/theme/backgrounds" | wc -l)" 3
+is "the theme's own backgrounds stay" "$(cat "$C/theme/backgrounds/1-own.jpg")" own
+is "no text files or links" "$(ls "$C/theme/backgrounds" | grep -c '^season-')" 3
 s sync; is "same day, same photo" "$(bg)" season-winter-01-a_winter-peak.jpg
 export SEASONS_DAY=d2; s sync; is "new day, next photo" "$(bg)" season-winter-02-a_winter-peak.jpg
 s photo 03-a_winter-peak.jpg; is "picked photo" "$(bg)" season-winter-03-a_winter-peak.jpg
@@ -30,6 +30,18 @@ SEASONS_MONTH=10 s sync; is "picked season stays" "$(bg)" season-summer-01-a_sum
 s next; s season auto; s season summer; is "season remembers its photo" "$(bg)" season-summer-02-a_summer-peak.jpg
 s season auto; SEASONS_MONTH=04 s sync; is "spring in April" "$(cat "$HOME/.local/state/omarchy-seasons/active")" spring
 SEASONS_ZONE=/usr/share/zoneinfo/Australia/Sydney s sync; is "January is summer in Sydney" "$(cat "$HOME/.local/state/omarchy-seasons/active")" summer
+B="$C/theme/backgrounds"; s season winter; echo tool >"$B/other-tool.jpg"; echo mine >"$B/season-winter-99-user.jpg"; ln -s /etc/hostname "$B/season-autumn-01-a_autumn-peak.jpg"
+rm "$B/season-winter-02-a_winter-peak.jpg"; echo replaced >"$B/season-winter-02-a_winter-peak.jpg"; echo taken >"$B/season-spring-01-a_spring-peak.jpg"
+s season spring 2>/dev/null
+is "our copies are removed" "$(ls "$B" | grep -c '^season-winter-0[13]')" 0
+is "other tools' files stay" "$(cat "$B/other-tool.jpg" "$B/1-own.jpg" | xargs)" "tool own"
+is "files named like ours stay" "$(cat "$B/season-winter-99-user.jpg" "$B/season-winter-02-a_winter-peak.jpg" | xargs)" "mine replaced"
+is "a taken name is not overwritten" "$(cat "$B/season-spring-01-a_spring-peak.jpg")" taken
+is "and not shown" "$(bg)" season-spring-02-a_spring-peak.jpg
+s season autumn 2>/dev/null; is "links stay" "$(readlink "$B/season-autumn-01-a_autumn-peak.jpg")" /etc/hostname
+rm "$HOME/.local/state/omarchy-seasons/staged"; s season summer; cp "$T/seasons/winter/01-a_winter-peak.jpg" "$B/season-winter-01-a_winter-peak.jpg"; s season winter 2>/dev/null; s season summer
+is "copies of an earlier version are taken over" "$(ls "$B" | grep -c '^season-winter-01')" 0
+rm -f "$B"/season-winter-* "$B"/season-spring-* "$B"/season-autumn-*; s season auto
 echo '{"months":{"winter":[12,1,2,3]},"titles":{"winter/01-a_winter-peak.jpg":"<b>Peak</b>"}}' >"$T/seasons/seasons.json"
 SEASONS_MONTH=03 s sync; is "theme moves the borders" "$(cat "$HOME/.local/state/omarchy-seasons/active")" winter
 is "title from the theme" "$(s state | jq -r '.photos[0].title')" "<b>Peak</b>"
