@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "enrosadira.seasons",
   "name": "Seasons",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "author": "alessandroros",
-  "description": "Wallpapers that follow the real season, for any theme with a seasons folder",
+  "description": "Seasonal wallpapers: landscape and nature photos that follow winter, spring, summer and autumn (fall), with a new background every morning. For any theme with a seasons folder, such as Enrosadira, with its mountains of the Dolomites.",
   "kinds": ["service", "bar-widget"],
   "entryPoints": { "service": "Service.qml", "barWidget": "BarWidget.qml" },
   "barWidget": {

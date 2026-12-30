@@ -20,7 +20,7 @@ omarchy plugin enable enrosadira.seasons --section right
 
 ## Try it with a ready-made theme
 
-[Enrosadira](https://github.com/alessandroros/omarchy-enrosadira-theme) has 36 photos of the Dolomites,
+[Enrosadira](https://github.com/alessandroros/omarchy-enrosadira-theme) has more than 70 photos of the Dolomites,
 sorted by season. The panel's preview above shows its winter:
 
 ```bash
