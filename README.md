@@ -18,6 +18,17 @@ omarchy plugin add https://github.com/alessandroros/omarchy-seasons-plugin
 omarchy plugin enable alessandroros.seasons --section right
 ```
 
+## Try it with a ready-made theme
+
+[Enrosadira](https://github.com/alessandroros/omarchy-enrosadira-theme) has 36 photos of the Dolomites,
+sorted by season. The panel's preview above shows its winter:
+
+```bash
+omarchy theme install https://github.com/alessandroros/omarchy-enrosadira-theme
+```
+
+The plugin shows nothing in the bar until the current theme has seasons.
+
 ## Add seasons to a theme
 
 Put photos in a `seasons` folder, in the theme itself or, for a theme that isn't yours, in
