@@ -89,23 +89,32 @@ announce() {
   [[ -f $MINE/active && $(cat "$MINE/active") == "$1" ]] || printf '%s\n' "$1" >"$MINE/active"
 }
 
-# Every copy put in the staged folder is recorded with its inode, size and time, so
-# that a file is changed or removed only if it is provably one of those copies
-mark() { stat -c "%i %s %Y ${1//%/%%}" -- "$STAGED/$1"; }
-ours() { [[ -f $STAGED/$1 && ! -L $STAGED/$1 ]] && grep -qxF -- "$(mark "$1")" "$MINE/staged" 2>/dev/null; }
+# Every copy put in the staged folder is recorded with its inode, size and time. A file
+# that matches no record belongs to someone else, whatever its name or content, and is
+# never changed, removed or recorded
+mark() { stat -c "%i %s %.9Y ${1//%/%%}" -- "$STAGED/$1"; }
+ours() { [[ -f $STAGED/$1 && ! -L $STAGED/$1 ]] && grep -qxF -- "$(mark "$1")" "$MINE/staged"; }
 
-# Copy a photo of season $1 from file $2; fails when someone else's file has its name
+# Make sure photo $2 of season $1 is staged; fails when another file has its name
 stage() {
-  local name="season-$1-${2##*/}"
+  local name="season-$1-${2##*/}" tmp
   if ours "$name"; then
     [[ $2 -nt $STAGED/$name ]] || return 0
   elif [[ -e $STAGED/$name || -L $STAGED/$name ]]; then
-    [[ ! -L $STAGED/$name ]] && cmp -s -- "$2" "$STAGED/$name" || return 1
-    mark "$name" >>"$MINE/staged"
-    return 0
+    # Someone else's file: fine to show when it is the same photo, but not ours
+    [[ ! -L $STAGED/$name ]] && cmp -s -- "$2" "$STAGED/$name"
+    return
   fi
-  cp --reflink=auto -- "$2" "$STAGED/$name"
-  mark "$name" >>"$MINE/staged"
+  tmp=$(mktemp "$STAGED/.season-XXXXXX") || return 1
+  # A hard link never replaces a file that appeared in the meantime
+  if cp --reflink=auto -- "$2" "$tmp" && chmod 644 "$tmp" &&
+    { if ours "$name"; then mv -fT -- "$tmp" "$STAGED/$name"; else ln -T -- "$tmp" "$STAGED/$name"; fi; }; then
+    mark "$name" >>"$MINE/staged"
+    rm -f -- "$tmp"
+  else
+    rm -f -- "$tmp"
+    return 1
+  fi
 }
 
 # show [FILE | --next]
@@ -123,7 +132,7 @@ show() {
   if [[ -n $want && $want != --next ]]; then
     printf '%s\n' "${list[@]##*/}" | grep -qxF -- "$want" || return 1
     new="season-$s-$want"
-  elif [[ $now != "season-$s-"* ]] || ! ours "$now"; then
+  elif [[ $now != "season-$s-"* ]] || ! printf '%s\n' "${list[@]##*/}" | grep -qxF -- "${now#"season-$s-"}"; then
     # Back to the photo last seen in this season, or its first one
     new=$(saved "last-$s")
     printf '%s\n' "${list[@]##*/}" | grep -qxF -- "$new" || new=${list[0]##*/}
@@ -141,16 +150,17 @@ show() {
 
 # Remove our own copies that are not of season $1, once the fade no longer needs them
 clean() {
-  local name keep=() stale=()
-  while IFS= read -r name; do
-    ours "$name" || continue
-    if [[ $name == "season-$1-"* && -f $SOURCE/$1/${name#"season-$1-"} ]]; then keep+=("$name"); else stale+=("$name"); fi
-  done < <(cut -d' ' -f4- "$MINE/staged" | sort -u)
+  local line name keep=() stale=()
+  while IFS= read -r line; do
+    name=${line#* * * }
+    [[ -f $STAGED/$name && ! -L $STAGED/$name && $(mark "$name") == "$line" ]] || continue
+    if [[ $name == "season-$1-"* && -f $SOURCE/$1/${name#"season-$1-"} ]]; then keep+=("$line"); else stale+=("$name"); fi
+  done < <(sort -u "$MINE/staged")
   if ((${#stale[@]})); then
     sleep "${SEASONS_FADE:-2}"
     for name in "${stale[@]}"; do if ours "$name"; then rm -f -- "$STAGED/$name"; fi; done
   fi
-  for name in "${keep[@]}"; do mark "$name"; done >"$MINE/staged.new"
+  printf '%s\n' "${keep[@]}" >"$MINE/staged.new"
   mv "$MINE/staged.new" "$MINE/staged"
 }
 
@@ -191,6 +201,7 @@ fi
 # One change at a time: clicks and the daily change can overlap
 exec 7>"$MINE/lock"
 flock 7
+touch "$MINE/staged"
 
 case ${1:-} in
   sync) sync ;;

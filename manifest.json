@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "enrosadira.seasons",
   "name": "Seasons",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "alessandroros",
   "description": "Wallpapers that follow the real season, for any theme with a seasons folder",
   "kinds": ["service", "bar-widget"],

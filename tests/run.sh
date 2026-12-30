@@ -39,8 +39,14 @@ is "files named like ours stay" "$(cat "$B/season-winter-99-user.jpg" "$B/season
 is "a taken name is not overwritten" "$(cat "$B/season-spring-01-a_spring-peak.jpg")" taken
 is "and not shown" "$(bg)" season-spring-02-a_spring-peak.jpg
 s season autumn 2>/dev/null; is "links stay" "$(readlink "$B/season-autumn-01-a_autumn-peak.jpg")" /etc/hostname
-rm "$HOME/.local/state/omarchy-seasons/staged"; s season summer; cp "$T/seasons/winter/01-a_winter-peak.jpg" "$B/season-winter-01-a_winter-peak.jpg"; s season winter 2>/dev/null; s season summer
-is "copies of an earlier version are taken over" "$(ls "$B" | grep -c '^season-winter-01')" 0
+rm -f "$B"/season-*; s season summer; cp "$T/seasons/winter/01-a_winter-peak.jpg" "$B/season-winter-01-a_winter-peak.jpg"; s season winter
+s photo 01-a_winter-peak.jpg; is "an identical file can be shown" "$(bg)" season-winter-01-a_winter-peak.jpg
+s next; is "next moves on from it" "$(bg)" season-winter-02-a_winter-peak.jpg
+is "but is not recorded" "$(grep -c 'season-winter-01' "$HOME/.local/state/omarchy-seasons/staged")" 0
+sed -i 's/$/ edited/' "$B/season-winter-03-a_winter-peak.jpg"
+s season summer; is "and stays, with our edited copy" "$(ls "$B" | grep '^season-winter' | xargs)" "season-winter-01-a_winter-peak.jpg season-winter-03-a_winter-peak.jpg"
+sleep 0.05; echo newer >"$T/seasons/summer/01-a_summer-peak.jpg"; s sync; is "our copy follows its source" "$(cat "$B/season-summer-01-a_summer-peak.jpg")" newer
+is "no temporary files" "$(find "$B" -name '.season-*' | wc -l)" 0
 rm -f "$B"/season-winter-* "$B"/season-spring-* "$B"/season-autumn-*; s season auto
 echo '{"months":{"winter":[12,1,2,3]},"titles":{"winter/01-a_winter-peak.jpg":"<b>Peak</b>"}}' >"$T/seasons/seasons.json"
 SEASONS_MONTH=03 s sync; is "theme moves the borders" "$(cat "$HOME/.local/state/omarchy-seasons/active")" winter
